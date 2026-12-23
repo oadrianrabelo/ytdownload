@@ -1,18 +1,21 @@
 package com.adrianrabelo.ytdlp
 
 import android.app.Activity
+import android.Manifest
 import android.app.DownloadManager
 import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.view.WindowManager
 import android.webkit.MimeTypeMap
 import android.webkit.WebView
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
@@ -60,10 +63,12 @@ private const val PASTA_PUBLICA = "YTDownload"
 private const val DOIS_DIAS_MS = 2L * 24 * 3600 * 1000
 private val LINK = Regex("""https?://\S+""")
 
+/** Downloads em andamento no processo todo (sobrevive se a tela do app for recriada). */
+private val ATIVOS = AtomicInteger(0)
+
 @TauriPlugin
 class YtdlpPlugin(private val activity: Activity) : Plugin(activity) {
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val ativos = AtomicInteger(0)
     private val contexto: Context get() = activity.applicationContext
 
     @Volatile
@@ -194,7 +199,10 @@ class YtdlpPlugin(private val activity: Activity) : Plugin(activity) {
             val temp = args.folder?.let { File(contexto.cacheDir, "downloads/${args.id ?: System.nanoTime()}") }
             val r = JSObject()
             var cancelado = false
-            if (temp != null) manterTelaLigada(+1)
+            if (temp != null) {
+                pedirPermissaoNotificacao()
+                emSegundoPlano(+1)
+            }
             try {
                 iniciar()
                 temp?.deleteRecursively()
@@ -232,7 +240,7 @@ class YtdlpPlugin(private val activity: Activity) : Plugin(activity) {
                     }
                 }
                 temp.deleteRecursively()
-                manterTelaLigada(-1)
+                emSegundoPlano(-1)
             }
             r.put("files", arquivos)
             r.put("canceled", cancelado)
@@ -247,12 +255,24 @@ class YtdlpPlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve()
     }
 
-    /** Evita que a tela apague (e o Android pause o app) durante downloads. */
-    private fun manterTelaLigada(delta: Int) {
-        val n = ativos.addAndGet(delta)
+    /**
+     * Mantém o serviço em primeiro plano ligado enquanto houver download, para o
+     * Android não congelar o app quando o usuário sai dele.
+     */
+    private fun emSegundoPlano(delta: Int) {
+        DownloadService.atualizar(contexto, ATIVOS.addAndGet(delta).coerceAtLeast(0))
+    }
+
+    /** Android 13+: sem essa permissão o download continua, mas a notificação não aparece. */
+    private fun pedirPermissaoNotificacao() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        ) return
+        if (prefs().getBoolean("pediuNotificacao", false)) return
+        prefs().edit().putBoolean("pediuNotificacao", true).apply()
         activity.runOnUiThread {
-            if (n > 0) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-            else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            ActivityCompat.requestPermissions(activity, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7301)
         }
     }
 

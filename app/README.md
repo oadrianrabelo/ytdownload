@@ -29,6 +29,9 @@ Em uns 20 minutos ela aparece em Releases.
 - **Só um trecho:** marque "Baixar só um trecho" e informe início e fim (ex.: `12:30` até `15:00`).
   Útil para pegar só a música ou só a pregação.
 - Pode colocar vários downloads na fila; dois baixam ao mesmo tempo.
+- **Pode sair do app** (por exemplo, voltar ao YouTube para procurar o próximo vídeo): enquanto
+  houver download, aparece a notificação "Baixando…" e o Android mantém o app trabalhando.
+  Na primeira vez o celular pergunta se o app pode mostrar notificações: permita para ver o aviso.
 - Quando terminar: **▶ Abrir** ou **Enviar** (WhatsApp, Drive, Bluetooth…).
 
 Onde ficam os arquivos:
