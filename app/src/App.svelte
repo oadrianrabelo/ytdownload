@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { motor, mensagemDeErro, extrairLink, tipoDeLink, type AudioFormat, type EngineStatus, type MediaInfo, type Kind } from "./lib/api";
-  import { fila, MAX_SIMULTANEOS } from "./lib/fila.svelte";
+  import { fila, OPCOES_SIMULTANEOS } from "./lib/fila.svelte";
   import { formatarDuracao } from "./lib/progresso";
   import ItemFila from "./lib/ItemFila.svelte";
   import Icone from "./lib/Icone.svelte";
@@ -213,8 +213,8 @@
         <dt>Downloads ao mesmo tempo</dt>
         <dd>
           <select value={fila.simultaneos} onchange={(e) => fila.definirSimultaneos(Number(e.currentTarget.value))}>
-            {#each Array.from({ length: MAX_SIMULTANEOS }, (_, i) => i + 1) as n (n)}
-              <option value={n}>{n}</option>
+            {#each OPCOES_SIMULTANEOS as n (n)}
+              <option value={n}>{n === 0 ? "Sem limite" : n}</option>
             {/each}
           </select>
         </dd>
@@ -224,7 +224,7 @@
           <button class="link" disabled={atualizando} onclick={atualizar}>{atualizando ? "Atualizando…" : "Atualizar agora"}</button>
         </dd>
       </dl>
-      <p class="nota">Se o celular esquentar ou o YouTube começar a dar erro de “não é um robô”, diminua os downloads ao mesmo tempo.</p>
+      <p class="nota">Se o YouTube começar a dar erro de “não é um robô” ao baixar muita coisa de uma vez, limite os downloads ao mesmo tempo.</p>
       <p class="nota">O motor se atualiza sozinho a cada 2 dias. Se um vídeo parar de baixar de repente, toque em “Atualizar agora”.</p>
       {#if avisoConfig}<p class="nota destaque">{avisoConfig}</p>{/if}
     </section>

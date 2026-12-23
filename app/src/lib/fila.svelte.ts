@@ -27,16 +27,17 @@ export interface Tarefa {
 }
 
 const CHAVE_SIMULTANEOS = "ytdownload.simultaneos";
-export const MAX_SIMULTANEOS = 10;
+/** 0 = sem limite (padrão): todo download começa na hora. */
+export const OPCOES_SIMULTANEOS = [0, 1, 2, 3, 5, 10];
 
 function lerSimultaneos(): number {
   try {
-    const n = Number(localStorage.getItem(CHAVE_SIMULTANEOS));
-    if (Number.isInteger(n) && n >= 1 && n <= MAX_SIMULTANEOS) return n;
+    const n = Number(localStorage.getItem(CHAVE_SIMULTANEOS) ?? 0);
+    if (OPCOES_SIMULTANEOS.includes(n)) return n;
   } catch {
     /* sem armazenamento */
   }
-  return MAX_SIMULTANEOS;
+  return 0;
 }
 const CHAVE = "ytdownload.historico";
 
@@ -56,7 +57,7 @@ function carregar(): Tarefa[] {
 
 class Fila {
   tarefas = $state<Tarefa[]>(carregar());
-  /** Quantos downloads rodam ao mesmo tempo; o resto espera na fila. */
+  /** Quantos downloads rodam ao mesmo tempo (0 = sem limite); o resto espera na fila. */
   simultaneos = $state(lerSimultaneos());
 
   ativas = $derived(this.tarefas.filter((t) => t.estado === "baixando" || t.estado === "convertendo").length);
@@ -88,7 +89,7 @@ class Fila {
   }
 
   private proxima() {
-    while (this.ativas < this.simultaneos) {
+    while (this.simultaneos === 0 || this.ativas < this.simultaneos) {
       const t = [...this.tarefas].reverse().find((x) => x.estado === "fila");
       if (!t) return;
       t.estado = "baixando";
@@ -146,7 +147,7 @@ class Fila {
   }
 
   definirSimultaneos(n: number) {
-    this.simultaneos = Math.min(MAX_SIMULTANEOS, Math.max(1, Math.round(n)));
+    this.simultaneos = OPCOES_SIMULTANEOS.includes(n) ? n : 0;
     try {
       localStorage.setItem(CHAVE_SIMULTANEOS, String(this.simultaneos));
     } catch {
